@@ -58,6 +58,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .gate input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin:14px 0}
 .gate button{width:100%;padding:10px;background:var(--accent);color:#fff;border:0;border-radius:8px;font-weight:600;cursor:pointer}
 </style>
+<script src="wbv-auth.js"></script>
 </head>
 <body>
 <div class="gate" id="gate"><div class="box"><strong>White Bay Villas</strong><div class="sub">Repeat Customers</div><input id="code" placeholder="Access code" type="password" onkeydown="if(event.key==='Enter')checkGate()"/><button onclick="checkGate()">Enter</button></div></div>
@@ -72,6 +73,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 <script>
 const SUPABASE_URL='https://oyxyhxuzufidxfdcwszo.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95eHloeHV6dWZpZHhmZGN3c3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzEwODYsImV4cCI6MjA5ODQwNzA4Nn0.-ZY7wFR2pdt3S9wzIoiOWkMCF9wDzTdIuEq_5KOsfMQ';
+  // Supabase Auth (see wbv-auth.js). Email is a fixed, non-secret constant; the typed access code is the password.
+  WBVAuth.init({url:SUPABASE_URL,anon:ANON,email:'reports-viewer@bofilltech.com',scope:'reports'});
 const REPORTS=[
   {n:1,slug:'future-reservations',t:'Future Reservations'},
   {n:2,slug:'financial-revenue',t:'Financial / Revenue'},
@@ -120,9 +123,15 @@ window.toggleSidebar=function(){ document.body.classList.toggle('sb-collapsed');
 buildSidebar();
 try{ if(localStorage.getItem('wbv_sb')==='1') document.body.classList.add('sb-collapsed'); }catch(e){}
 
-function checkGate(){ if(document.getElementById('code').value.trim()==='wbv2026'){ localStorage.setItem('wbv_rev','1'); showApp(); } else { document.getElementById('code').value=''; document.getElementById('code').placeholder='Try again'; } }
+async function checkGate(){
+  const v=document.getElementById('code').value.trim();
+  // Real gate = Supabase sign-in. TRANSITION-FALLBACK (remove in revoke step): old in-page code, passed as 2nd argument.
+  const how=await WBVAuth.unlock(v, 'wbv2026');
+  if(how==='legacy'){ localStorage.setItem('wbv_rev','1'); }
+  if(how){ showApp(); } else { document.getElementById('code').value=''; document.getElementById('code').placeholder='Try again'; }
+}
 function showApp(){ document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block'; load(); }
-if(localStorage.getItem('wbv_rev')==='1'){ window.addEventListener('DOMContentLoaded',showApp); }
+if(WBVAuth.hasSession() || localStorage.getItem('wbv_rev')==='1' /* TRANSITION-FALLBACK flag: remove in revoke step */){ window.addEventListener('DOMContentLoaded',showApp); }
 
 const money=v=>v==null?'-':('$'+Number(v).toLocaleString(undefined,{maximumFractionDigits:0}));
 const numf=v=>v==null?'-':Number(v).toLocaleString();
@@ -133,7 +142,7 @@ async function load(){
   const out=document.getElementById('out'); out.innerHTML='<p class="sub">Crunching all-time guest history…</p>';
   let d;
   try{
-    const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/repeat_customers',{method:'POST',
+    const r=await WBVAuth.fetch(SUPABASE_URL+'/rest/v1/rpc/repeat_customers',{method:'POST',
       headers:{'Content-Type':'application/json',apikey:ANON,Authorization:'Bearer '+ANON},body:'{}'});
     if(!r.ok) throw new Error('Data service error ('+r.status+')');
     d=await r.json();

@@ -37,6 +37,7 @@
   .savecell{white-space:nowrap}
   .ok{font-size:12px;font-weight:700;margin-left:6px}
 </style>
+<script src="wbv-auth.js"></script>
 </head>
 <body>
   <div class="gate" id="gate"><div class="box">
@@ -55,6 +56,8 @@
 <script>
   const SUPABASE_URL="https://oyxyhxuzufidxfdcwszo.supabase.co";
   const ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95eHloeHV6dWZpZHhmZGN3c3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzEwODYsImV4cCI6MjA5ODQwNzA4Nn0.-ZY7wFR2pdt3S9wzIoiOWkMCF9wDzTdIuEq_5KOsfMQ";
+  // Supabase Auth (see wbv-auth.js). Email is a fixed, non-secret constant; the typed access code is the password.
+  WBVAuth.init({url:SUPABASE_URL,anon:ANON,email:'reports-viewer@bofilltech.com',scope:'reports'});
   const ACCESS_CODE="wbv2026";
   const RH={apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'};
   const WH={apikey:ANON,Authorization:`Bearer ${ANON}`,'Content-Type':'application/json','Content-Profile':'wbv','Prefer':'resolution=merge-duplicates,return=representation'};
@@ -63,12 +66,16 @@
   const money=n=>(n==null||n===''?'—':'$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}));
   const dfmt=s=>{if(!s)return '—';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(s);return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  function tryGate(){if(document.getElementById('code').value.trim()===ACCESS_CODE){document.getElementById('gate').style.display='none';boot();}else document.getElementById('gateErr').textContent='Incorrect code';}
+  async function tryGate(){
+    const how=await WBVAuth.unlock(document.getElementById('code').value.trim(), ACCESS_CODE /* TRANSITION-FALLBACK: remove in revoke step */);
+    if(how){document.getElementById('gate').style.display='none';boot();}else document.getElementById('gateErr').textContent='Incorrect code';
+  }
   document.getElementById('code').addEventListener('keydown',e=>{if(e.key==='Enter')tryGate();});
+  window.addEventListener('DOMContentLoaded',()=>{ if(WBVAuth.hasSession()){ document.getElementById('gate').style.display='none'; boot(); } });
   async function boot(){
     const st=document.getElementById('status');st.textContent='Loading…';
     try{
-      const r=await fetch(`${SUPABASE_URL}/rest/v1/rpt_cancellations_held_full?select=*&order=checkin.desc`,{headers:RH});
+      const r=await WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/rpt_cancellations_held_full?select=*&order=checkin.desc`,{headers:RH});
       if(!r.ok) throw new Error('HTTP '+r.status);
       ROWS=await r.json(); st.textContent='Updated '+new Date().toLocaleTimeString(); render();
     }catch(e){document.getElementById('app').innerHTML='<p style="color:var(--red)">Could not load: '+esc(e.message||e)+'</p>';st.textContent='Error';}
@@ -124,7 +131,7 @@
       updated_by:'hub', updated_at:new Date().toISOString()};
     const ok=tr.querySelector('[data-ok]'); ok.textContent='Saving…'; ok.style.color='var(--muted)';
     try{
-      const res=await fetch(`${SUPABASE_URL}/rest/v1/cancellation_notes`,{method:'POST',headers:WH,body:JSON.stringify(payload)});
+      const res=await WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/cancellation_notes`,{method:'POST',headers:WH,body:JSON.stringify(payload)});
       if(!res.ok) throw new Error('HTTP '+res.status+' '+(await res.text()));
       const saved=(await res.json())[0]||payload;
       const i=ROWS.findIndex(x=>x.reservation_id===id);
