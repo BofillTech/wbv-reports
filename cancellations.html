@@ -58,16 +58,15 @@
   const ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95eHloeHV6dWZpZHhmZGN3c3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzEwODYsImV4cCI6MjA5ODQwNzA4Nn0.-ZY7wFR2pdt3S9wzIoiOWkMCF9wDzTdIuEq_5KOsfMQ";
   // Supabase Auth (see wbv-auth.js). Email is a fixed, non-secret constant; the typed access code is the password.
   WBVAuth.init({url:SUPABASE_URL,anon:ANON,email:'reports-viewer@bofilltech.com',scope:'reports'});
-  const ACCESS_CODE="wbv2026";
-  const RH={apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'};
-  const WH={apikey:ANON,Authorization:`Bearer ${ANON}`,'Content-Type':'application/json','Content-Profile':'wbv','Prefer':'resolution=merge-duplicates,return=representation'};
+  const RH={apikey:ANON,'Accept-Profile':'wbv'};
+  const WH={apikey:ANON,'Content-Type':'application/json','Content-Profile':'wbv','Prefer':'resolution=merge-duplicates,return=representation'};
   const DISPOS=['Pending','Full credit → future stay','Cancellation fee','Partial (credit + fee)','Refunded'];
   let ROWS=[];
   const money=n=>(n==null||n===''?'—':'$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}));
   const dfmt=s=>{if(!s)return '—';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(s);return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});};
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   async function tryGate(){
-    const how=await WBVAuth.unlock(document.getElementById('code').value.trim(), ACCESS_CODE /* TRANSITION-FALLBACK: remove in revoke step */);
+    const how=await WBVAuth.unlock(document.getElementById('code').value.trim());
     if(how){document.getElementById('gate').style.display='none';boot();}else document.getElementById('gateErr').textContent='Incorrect code';
   }
   document.getElementById('code').addEventListener('keydown',e=>{if(e.key==='Enter')tryGate();});

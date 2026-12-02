@@ -133,7 +133,6 @@
   const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95eHloeHV6dWZpZHhmZGN3c3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzEwODYsImV4cCI6MjA5ODQwNzA4Nn0.-ZY7wFR2pdt3S9wzIoiOWkMCF9wDzTdIuEq_5KOsfMQ";
   // Supabase Auth (see wbv-auth.js). Email is a fixed, non-secret constant; the typed access code is the password.
   WBVAuth.init({url:SUPABASE_URL,anon:ANON,email:'reports-viewer@bofilltech.com',scope:'reports'});
-  const ACCESS_CODE = "wbv2026";
 
   // Fixed color + order per villa type — kept identical across every chart.
   const VILLA_ORDER = ['Hillside Villas','Palm Villa','Paradise Villas','Seaside Cottages','Sunset Villa East','Sunset Villa West','(unassigned)'];
@@ -457,8 +456,7 @@
   async function tryGate(){
     const v=document.getElementById('code').value.trim();
     document.getElementById('gateErr').textContent='';
-    // Real gate = Supabase sign-in. The 2nd argument is the TRANSITION-FALLBACK (old in-page code): remove it in the revoke step.
-    const how=await WBVAuth.unlock(v, ACCESS_CODE);
+    const how=await WBVAuth.unlock(v);
     if(how){ document.getElementById('gate').style.display='none'; route(); }
     else document.getElementById('gateErr').textContent='Incorrect code';
   }
@@ -663,7 +661,7 @@
   }
   async function fetchView(view, order, suffix){
     const res=await WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/${view}?select=*&order=${order}`+suffix,
-      {headers:{apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'}});
+      {headers:{apikey:ANON,'Accept-Profile':'wbv'}});
     if(!res.ok) throw new Error('HTTP '+res.status+' '+(await res.text()));
     return res.json();
   }
@@ -787,7 +785,7 @@
           if(fv) u+=`&${c.dateField}=gte.${gd(fv)}`;
           if(tv) u+=`&${c.dateField}=lte.${gd(tv)}`;
         }
-        try{ const res=await WBVAuth.fetch(u,{headers:{apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'}}); data=res.ok?await res.json():[]; }catch(e){ data=[]; }
+        try{ const res=await WBVAuth.fetch(u,{headers:{apikey:ANON,'Accept-Profile':'wbv'}}); data=res.ok?await res.json():[]; }catch(e){ data=[]; }
       }
       if(c.seriesBy){
         const acc={}, seriesSet=new Set(), keys=[], keySeen={};
@@ -842,7 +840,7 @@
 
   // ---- Revenue & Cash top section (Report #2) — v2.1 (checkin chart + future AR) ---
   let REVDATA=null, REVCHART=null, REVCHART2=null, REVPERIOD='ytd', REVFROM=null, REVTO=null;
-  const REVH={apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'};
+  const REVH={apikey:ANON,'Accept-Profile':'wbv'};
   const monLabel=k=>{const[y,mo]=k.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+' '+y;};
   async function renderRevenueTop(){
     const host=document.getElementById('revtop'); if(!host) return;

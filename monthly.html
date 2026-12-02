@@ -85,8 +85,7 @@
   const ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95eHloeHV6dWZpZHhmZGN3c3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzEwODYsImV4cCI6MjA5ODQwNzA4Nn0.-ZY7wFR2pdt3S9wzIoiOWkMCF9wDzTdIuEq_5KOsfMQ";
   // Supabase Auth (see wbv-auth.js). Email is a fixed, non-secret constant; the typed access code is the password.
   WBVAuth.init({url:SUPABASE_URL,anon:ANON,email:'reports-viewer@bofilltech.com',scope:'reports'});
-  const ACCESS_CODE="wbv2026";
-  const H={apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'};
+  const H={apikey:ANON,'Accept-Profile':'wbv'};
   let DATA={};
   const CHARTS=[];
 
@@ -105,7 +104,7 @@
   let MONTHS=[];
 
   async function tryGate(){
-    const how=await WBVAuth.unlock(document.getElementById('code').value.trim(), ACCESS_CODE /* TRANSITION-FALLBACK: remove in revoke step */);
+    const how=await WBVAuth.unlock(document.getElementById('code').value.trim());
     if(how){ document.getElementById('gate').style.display='none'; boot(); }
     else document.getElementById('gateErr').textContent='Incorrect code';
   }

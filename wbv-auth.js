@@ -1,22 +1,24 @@
 /*
- * wbv-auth.js - Supabase Auth sign-in for the White Bay Villas report pages (TRANSITION BUILD).
+ * wbv-auth.js - Supabase Auth sign-in for the White Bay Villas report pages.
  *
- * How it works
- *  - The "Access code" box is now the PASSWORD for a shared Supabase viewer account. The viewer's
- *    email is a fixed, non-secret constant (set by each page in WBVAuth.init). No passphrase is stored in code.
- *  - After sign-in the session (access + refresh token) is kept in localStorage, refreshed automatically,
- *    and every Supabase request is sent with the user's access token.
- *  - TRANSITION ONLY: if there is no session, requests still go out with the public anon key and the old
- *    in-page access code is still accepted (see the TRANSITION-FALLBACK blocks in the pages). Both are removed
- *    in the "revoke anon" step (see WBV-REVOKE.sql), after which only a real sign-in can read data.
+ *  - The "Access code" box is the PASSWORD for a shared Supabase viewer account. The viewer's email is a fixed,
+ *    non-secret constant set by each page in WBVAuth.init. No passphrase is stored in code.
+ *  - After sign-in the session (access + refresh token) is kept in localStorage, refreshed automatically, and every
+ *    Supabase request is sent with the user's access token (retry once on 401 after a refresh).
+ *  - There is no anonymous fallback: without a valid session, requests are not sent. The public anon key is used only
+ *    as the `apikey` header that Supabase requires for the sign-in / refresh calls and for routing.
  *
- * Copied/adapted from wbv-leads-dashboard (signIn / refresh / 401-retry pattern).
+ * Sign-in / refresh / 401-retry pattern copied from wbv-leads-dashboard.
  */
 (function () {
   var cfg = null;
   var lastError = '';
 
-  function init(c) { cfg = c; } // {url, anon, email, scope}
+  function init(c) {
+    cfg = c; // {url, anon, email, scope}
+    // Remove flags left by the old in-page access-code gate so they can never open a page.
+    try { localStorage.removeItem('wbv_rev'); localStorage.removeItem('david_quote_access'); } catch (e) {}
+  }
   function key() { return 'wbv_oyxy_session_' + cfg.scope; }
   function load() { try { return JSON.parse(localStorage.getItem(key())); } catch (e) { return null; } }
   function save(s) {
@@ -61,15 +63,15 @@
     try { return (await refresh()).access_token; } catch (e) { return null; }
   }
 
-  // Headers for a Supabase call: user's access token when signed in,
-  // public anon key otherwise (TRANSITION-FALLBACK: remove the anon branch in the revoke step).
+  // Headers for a Supabase call: always the signed-in user's access token. Throws if there is no valid session.
   async function authHeaders(extra) {
     var t = await token();
+    if (!t) throw new Error(hasSession() ? 'Could not refresh your session, please try again.' : 'Session expired - reload the page and sign in again.');
     var h = {};
     var k;
     if (extra) for (k in extra) h[k] = extra[k];
     h.apikey = cfg.anon;
-    h.Authorization = 'Bearer ' + (t || cfg.anon);
+    h.Authorization = 'Bearer ' + t;
     return h;
   }
 
@@ -86,18 +88,14 @@
     return r;
   }
 
-  // Try to unlock the page with what the user typed.
-  //   resolves 'session' : signed in to Supabase (the real gate)
-  //   resolves 'legacy'  : TRANSITION-FALLBACK only, old in-page code matched (anon access; removed later)
-  //   resolves ''        : wrong code
-  async function unlock(code, legacyCode) {
-    try { await signIn(code); return 'session'; } catch (e) { /* fall through */ }
-    // TRANSITION-FALLBACK (remove in the revoke step): old shared code keeps working until the viewer user exists.
-    if (legacyCode && code === legacyCode) return 'legacy';
-    return '';
+  // Try to unlock the page with what the user typed (the viewer password).
+  //   resolves 'session' : signed in
+  //   resolves ''        : wrong code / sign-in failed
+  async function unlock(code) {
+    try { await signIn(code); return 'session'; } catch (e) { return ''; }
   }
 
-  function signOut() { clear(); try { localStorage.removeItem('wbv_rev'); } catch (e) {} location.reload(); }
+  function signOut() { clear(); location.reload(); }
 
   window.WBVAuth = { init: init, signIn: signIn, refresh: refresh, token: token, hasSession: hasSession,
     headers: authHeaders, fetch: sfetch, unlock: unlock, signOut: signOut, lastError: function () { return lastError; } };
