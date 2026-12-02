@@ -99,6 +99,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script src="wbv-auth.js"></script>
 </head>
 <body>
   <div class="gate" id="gate">
@@ -130,6 +131,8 @@
   // ---- Config -------------------------------------------------------------
   const SUPABASE_URL = "https://oyxyhxuzufidxfdcwszo.supabase.co";
   const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95eHloeHV6dWZpZHhmZGN3c3pvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MzEwODYsImV4cCI6MjA5ODQwNzA4Nn0.-ZY7wFR2pdt3S9wzIoiOWkMCF9wDzTdIuEq_5KOsfMQ";
+  // Supabase Auth (see wbv-auth.js). Email is a fixed, non-secret constant; the typed access code is the password.
+  WBVAuth.init({url:SUPABASE_URL,anon:ANON,email:'reports-viewer@bofilltech.com',scope:'reports'});
   const ACCESS_CODE = "wbv2026";
 
   // Fixed color + order per villa type — kept identical across every chart.
@@ -451,12 +454,17 @@
   const REP_BY_N={}; REPORTS.forEach(r=>{REP_BY_N[r.n]=r;});
 
   // ---- Gate ---------------------------------------------------------------
-  function tryGate(){
+  async function tryGate(){
     const v=document.getElementById('code').value.trim();
-    if(v===ACCESS_CODE){ document.getElementById('gate').style.display='none'; route(); }
+    document.getElementById('gateErr').textContent='';
+    // Real gate = Supabase sign-in. The 2nd argument is the TRANSITION-FALLBACK (old in-page code): remove it in the revoke step.
+    const how=await WBVAuth.unlock(v, ACCESS_CODE);
+    if(how){ document.getElementById('gate').style.display='none'; route(); }
     else document.getElementById('gateErr').textContent='Incorrect code';
   }
   document.getElementById('code').addEventListener('keydown',e=>{if(e.key==='Enter')tryGate();});
+  // Already signed in on this browser: skip the gate.
+  window.addEventListener('DOMContentLoaded',()=>{ if(WBVAuth.hasSession()){ document.getElementById('gate').style.display='none'; route(); } });
 
   // ---- Router -------------------------------------------------------------
   window.addEventListener('hashchange', route);
@@ -654,7 +662,7 @@
     return s;
   }
   async function fetchView(view, order, suffix){
-    const res=await fetch(`${SUPABASE_URL}/rest/v1/${view}?select=*&order=${order}`+suffix,
+    const res=await WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/${view}?select=*&order=${order}`+suffix,
       {headers:{apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'}});
     if(!res.ok) throw new Error('HTTP '+res.status+' '+(await res.text()));
     return res.json();
@@ -779,7 +787,7 @@
           if(fv) u+=`&${c.dateField}=gte.${gd(fv)}`;
           if(tv) u+=`&${c.dateField}=lte.${gd(tv)}`;
         }
-        try{ const res=await fetch(u,{headers:{apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'}}); data=res.ok?await res.json():[]; }catch(e){ data=[]; }
+        try{ const res=await WBVAuth.fetch(u,{headers:{apikey:ANON,Authorization:`Bearer ${ANON}`,'Accept-Profile':'wbv'}}); data=res.ok?await res.json():[]; }catch(e){ data=[]; }
       }
       if(c.seriesBy){
         const acc={}, seriesSet=new Set(), keys=[], keySeen={};
@@ -859,10 +867,10 @@
     if(!REVDATA){
       try{
         const [rev,cash,chk,fut]=await Promise.all([
-          fetch(`${SUPABASE_URL}/rest/v1/rpt_revenue_by_room_type?select=month,revenue`,{headers:REVH}).then(r=>r.json()),
-          fetch(`${SUPABASE_URL}/rest/v1/rpt_cash_collected_by_room_type?select=month,collected`,{headers:REVH}).then(r=>r.json()),
-          fetch(`${SUPABASE_URL}/rest/v1/rpt_by_checkin_month?select=checkin_month,revenue,collected`,{headers:REVH}).then(r=>r.json()),
-          fetch(`${SUPABASE_URL}/rest/v1/rpt_future_to_collect`,{headers:REVH}).then(r=>r.json())
+          WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/rpt_revenue_by_room_type?select=month,revenue`,{headers:REVH}).then(r=>r.json()),
+          WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/rpt_cash_collected_by_room_type?select=month,collected`,{headers:REVH}).then(r=>r.json()),
+          WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/rpt_by_checkin_month?select=checkin_month,revenue,collected`,{headers:REVH}).then(r=>r.json()),
+          WBVAuth.fetch(`${SUPABASE_URL}/rest/v1/rpt_future_to_collect`,{headers:REVH}).then(r=>r.json())
         ]);
         const bmap={};
         for(const r of rev){ const k=String(r.month).slice(0,7); (bmap[k]=bmap[k]||{rev:0,cash:0}).rev+=Number(r.revenue||0); }
