@@ -176,13 +176,11 @@ function initPickers(){
 }
 async function checkGate(){
   const v=document.getElementById('code').value.trim();
-  // Real gate = Supabase sign-in. TRANSITION-FALLBACK (remove in revoke step): old in-page code, passed as 2nd argument.
-  const how=await WBVAuth.unlock(v, 'wbv2026');
-  if(how==='legacy'){ localStorage.setItem('wbv_rev','1'); }
+  const how=await WBVAuth.unlock(v);
   if(how){ showApp(); } else { document.getElementById('code').value=''; document.getElementById('code').placeholder='Try again'; }
 }
 function showApp(){ document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block'; initPickers(); }
-if(WBVAuth.hasSession() || localStorage.getItem('wbv_rev')==='1' /* TRANSITION-FALLBACK flag: remove in revoke step */){ window.addEventListener('DOMContentLoaded',showApp); }
+if(WBVAuth.hasSession()){ window.addEventListener('DOMContentLoaded',showApp); }
 
 function setVals(a1,a2,b1,b2){ fp.a1.setDate(a1); fp.a2.setDate(a2); fp.b1.setDate(b1); fp.b2.setDate(b2); }
 function thisYear(){ return new Date().getFullYear(); }
@@ -199,7 +197,7 @@ function preset(k){
 
 async function getRange(s,e){
   const r=await WBVAuth.fetch(SUPABASE_URL+'/rest/v1/rpc/occupancy_range',{method:'POST',
-    headers:{'Content-Type':'application/json',apikey:ANON,Authorization:'Bearer '+ANON},
+    headers:{'Content-Type':'application/json',apikey:ANON},
     body:JSON.stringify({p_start:s,p_end:e})});
   if(!r.ok) throw new Error('Data service error ('+r.status+')');
   return await r.json();
